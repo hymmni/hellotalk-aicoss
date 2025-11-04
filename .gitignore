@@ -1,0 +1,31 @@
+# --- Conda / Python ---
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.env
+.venv/
+venv/
+*.egg-info/
+pip-wheel-metadata/
+
+# --- Jupyter / Logs ---
+.ipynb_checkpoints/
+*.log
+
+# --- OS / Editor ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# --- Build / Dist ---
+build/
+dist/
+
+# --- Sensitive / Local ---
+*.bak
+*.swp
+*.tmp
+secrets.json
+*.key

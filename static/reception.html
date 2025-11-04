@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>접수 화면</title>
+  <style>
+    body {
+      font-family: "Arial", sans-serif;
+      text-align: center;
+      padding: 20px;
+      background-color: #ffffff;
+      margin: 0;
+    }
+    h1 {
+      font-size: 2.5em;
+      margin-top: 20px;
+      color: #333;
+    }
+    h2, h3 {
+      color: #444;
+    }
+    .step {
+      display: none;
+    }
+    .active {
+      display: block;
+    }
+    form {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      margin-top: 20px;
+    }
+    input, select {
+      padding: 15px;
+      width: 90%;
+      max-width: 400px;
+      font-size: 16px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      box-sizing: border-box;
+    }
+    button {
+      padding: 15px 30px;
+      font-size: 18px;
+      cursor: pointer;
+      border: none;
+      border-radius: 12px;
+      background-color: #4CAF50;
+      color: white;
+      transition: background-color 0.3s ease;
+    }
+    button:hover {
+      background-color: #45a049;
+    }
+    #backButton {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      padding: 10px 20px;
+      font-size: 16px;
+      background-color: #ddd;
+      color: #333;
+      border: none;
+      border-radius: 8px;
+      transition: background-color 0.3s ease;
+    }
+    #backButton:hover {
+      background-color: #ccc;
+    }
+    .visit-buttons {
+      display: flex;
+      justify-content: center;
+      gap: 40px;
+      margin-top: 40px;
+      flex-wrap: wrap;
+    }
+    .visit-buttons button {
+      background-color: #f5f5f5;
+      color: #333;
+      width: 200px;
+      height: 120px;
+      font-size: 22px;
+      border: none;
+      border-radius: 30px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      transition: transform 0.2s ease;
+    }
+    .visit-buttons button:hover {
+      transform: scale(1.05);
+    }
+    .visit-buttons button span.emoji {
+      font-size: 36px;
+      display: block;
+      margin-bottom: 5px;
+    }
+    .form-wrapper {
+      margin-top: 30px;
+    }
+    .rrn-wrapper {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      align-items: center;
+    }
+    .rrn-wrapper input {
+      width: 180px;
+      text-align: center;
+    }
+    .rrn-dash {
+      font-size: 1.5em;
+      line-height: 48px;
+      width: 20px;
+    }
+    .voice-btn {
+      margin-left: 10px;
+      padding: 10px;
+      font-size: 16px;
+      background-color: #2196F3;
+      color: white;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <button id="backButton" onclick="handleBack()">← 뒤로가기</button>
+  <h1>접수 화면</h1>
+
+  <!-- 접수: 첫/재방문 선택 화면 -->
+  <div id="step1" class="active">
+    <h2>접수 종류를 선택해주세요</h2>
+    <div class="visit-buttons">
+      <button onclick="toggleStep('firstVisit')">
+        <span class="emoji">🆕</span>첫 방문
+      </button>
+      <button onclick="toggleStep('returnVisit')">
+        <span class="emoji">🔁</span>재방문
+      </button>
+    </div>
+  </div>
+
+  <!-- 첫 방문 정보 입력 -->
+  <div id="firstVisit" class="step form-wrapper">
+    <h3>첫 방문 정보 입력</h3>
+    <form onsubmit="submitFirstVisit(event)">
+      <input type="text" id="name1" placeholder="이름" required />
+      <div class="rrn-wrapper">
+        <input type="text" id="rrnFront" placeholder="주민등록번호 앞자리" maxlength="6" oninput="handleRRNInput(this)" required />
+        <span class="rrn-dash">-</span>
+        <input type="password" id="rrnBack" placeholder="주민등록번호 뒷자리" maxlength="7" required />
+      </div>
+      <input type="text" id="phone" placeholder="전화번호" />
+      <input type="text" id="address" placeholder="주소" />
+      <input type="email" id="email" placeholder="이메일 (선택)" />
+      <div style="display: flex; align-items: center; justify-content: center; gap: 10px;">
+        <select id="department">
+          <option value="">진료과 선택</option>
+          <option value="내과">내과</option>
+          <option value="외과">외과</option>
+          <option value="소아과">소아과</option>
+          <option value="정형외과">정형외과</option>
+          <option value="피부과">피부과</option>
+        </select>
+        <button type="button" class="voice-btn" onclick="voiceInput()">🎤</button>
+      </div>
+      <button type="submit">접수</button>
+    </form>
+  </div>
+
+  <!-- 재방문 정보 입력 -->
+  <div id="returnVisit" class="step form-wrapper">
+    <h3>재방문 간단 접수</h3>
+    <form onsubmit="submitReturnVisit(event)">
+      <input type="text" id="name2" placeholder="이름" required />
+      <input type="text" id="birth2" placeholder="생년월일 (6자리)" maxlength="6" required />
+      <div style="display: flex; align-items: center; justify-content: center; gap: 10px;">
+        <select id="department2">
+          <option value="">진료과 선택</option>
+          <option value="내과">내과</option>
+          <option value="외과">외과</option>
+          <option value="소아과">소아과</option>
+          <option value="정형외과">정형외과</option>
+          <option value="피부과">피부과</option>
+        </select>
+        <button type="button" class="voice-btn" onclick="voiceInput()">🎤</button>
+      </div>
+      <button type="submit">접수</button>
+    </form>
+  </div>
+
+  <!-- 접수 완료 화면 -->
+  <div id="complete" class="step">
+    <h3>접수가 완료되었습니다. 대기해 주세요.</h3>
+    <button onclick="window.location.href='index.html'">확인</button>
+  </div>
+
+  <script>
+    let currentStep = "step1";
+
+    function goToStep(stepId) {
+      document.querySelectorAll(".step").forEach(div => div.classList.remove("active"));
+      document.getElementById(stepId).classList.add("active");
+      currentStep = stepId;
+    }
+
+    function toggleStep(stepId) {
+      if (currentStep === stepId) {
+        goToStep("step1");
+      } else {
+        goToStep(stepId);
+      }
+    }
+
+    function handleBack() {
+      window.location.href = "index.html";
+    }
+
+    function submitReturnVisit(event) {
+      event.preventDefault();
+      const name = document.getElementById("name2").value.trim();
+      const birth = document.getElementById("birth2").value.trim();
+      const dept = document.getElementById("department2").value;
+
+      if (!name || !birth || !dept) {
+        alert("이름, 생년월일, 진료과를 모두 입력해주세요.");
+        return;
+      }
+
+      if (!/^[0-9]{6}$/.test(birth)) {
+        alert("생년월일은 6자리 숫자로 입력해주세요. 예: 990101");
+        return;
+      }
+
+      goToStep("complete");
+    }
+
+    function submitFirstVisit(event) {
+      event.preventDefault();
+      const name = document.getElementById("name1").value.trim();
+      const rrnFront = document.getElementById("rrnFront").value.trim();
+      const rrnBack = document.getElementById("rrnBack").value.trim();
+      const dept = document.getElementById("department").value;
+
+      if (!name || !rrnFront || !rrnBack || !dept) {
+        alert("이름, 주민등록번호, 진료과를 입력해주세요.");
+        return;
+      }
+
+      if (!/^\d{6}$/.test(rrnFront) || !/^\d{7}$/.test(rrnBack)) {
+        alert("주민등록번호 형식이 올바르지 않습니다.");
+        return;
+      }
+
+      goToStep("complete");
+    }
+
+    function handleRRNInput(input) {
+      if (input.value.length === 6) {
+        document.getElementById("rrnBack").focus();
+      }
+    }
+
+    function voiceInput() {
+      alert("증상을 말씀하시면 진료과를 추천해드립니다. (기능 구현 예정)");
+    }
+  </script>
+</body>
+</html>

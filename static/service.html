@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>음성 대화 키오스크</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      margin: 0;
+      padding: 0;
+      background-color: #f0f2f5;
+    }
+
+    .main-container {
+      display: flex;
+      width: 100%;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .chat-panel {
+      flex: 1;
+      transition: width 0.3s ease;
+      background-color: #f5f5f5;
+      padding: 20px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chat-panel.active {
+      width: 100%;
+    }
+
+    .toggle-btn {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      width: 30px;
+      height: 30px;
+      font-size: 1.2em;
+      cursor: pointer;
+      background: #ccc;
+      color: #333;
+      border: none;
+      border-radius: 5px;
+      transition: background 0.2s;
+      z-index: 1;
+    }
+
+    .toggle-btn:hover {
+      background: #bbb;
+    }
+
+    .chat-container {
+      display: flex;
+      flex-direction: column;
+      margin-top: 60px;
+      gap: 15px;
+      overflow-y: auto;
+      flex-grow: 1;
+    }
+
+    .bubble {
+      max-width: 280px;
+      padding: 15px 20px;
+      border-radius: 20px;
+      font-size: 1.2em;
+      white-space: pre-line;
+      word-break: break-word;
+    }
+
+    .user {
+      background-color: #bbdefb;
+      color: #0d47a1;
+      align-self: flex-end;
+    }
+
+    .bot {
+      background-color: #eeeeee;
+      color: #333;
+      align-self: flex-start;
+    }
+
+    .button-area {
+      display: flex;
+      justify-content: center;
+      margin: 20px 0;
+    }
+
+    #actionBtn {
+      font-size: 1.2em;
+      padding: 15px 30px;
+      border: none;
+      border-radius: 10px;
+      background-color: #4CAF50;
+      color: white;
+      cursor: pointer;
+    }
+
+    #actionBtn.recording {
+      background-color: #f0ad4e;
+    }
+  </style>
+</head>
+<body>
+  <div class="main-container">
+    <div class="chat-panel active" id="chatPanel">
+      <button class="toggle-btn" id="toggleBtn" onclick="toggleChatPanel()">&raquo;</button>
+      <div class="chat-container" id="chatContainer"></div>
+      <div class="button-area">
+        <button id="actionBtn" onclick="handleAction()">🎤 질문하기</button>
+      </div>
+      <audio id="ttsAudio" style="display: none;"></audio>
+    </div>
+  </div>
+
+  <script>
+    let mediaRecorder, audioChunks = [], isRecording = false;
+
+    window.onload = async () => {
+      toggleChatPanel(true);
+      speakGreeting();
+    }
+
+    function speakGreeting() {
+      const greeting = "안녕하세요! 무엇을 도와드릴까요?";
+      updateChat("", greeting);
+      const audio = document.getElementById("ttsAudio");
+      fetch("/speak-greeting").then(res => res.json()).then(data => {
+        audio.src = data.audio_url;
+        audio.play();
+        // 자동 녹음 제거
+        // audio.onended = () => startRecording();
+      });
+    }
+
+    async function handleAction() {
+      const btn = document.getElementById("actionBtn");
+
+      if (!isRecording) {
+        await startRecording();
+        btn.classList.add("recording");
+        btn.innerText = "⬆️ 업로드";
+      } else {
+        stopRecording();
+        btn.classList.remove("recording");
+        btn.innerText = "🎤 질문하기";
+      }
+    }
+
+    async function startRecording() {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaRecorder = new MediaRecorder(stream);
+      audioChunks = [];
+
+      mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+      mediaRecorder.onstop = () => {
+        const audioBlob = new Blob(audioChunks, { type: "audio/webm" });
+        sendAudioToServer(audioBlob);
+      };
+
+      mediaRecorder.start();
+      isRecording = true;
+    }
+
+    function stopRecording() {
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        mediaRecorder.stop();
+        isRecording = false;
+      }
+    }
+
+    async function sendAudioToServer(blob) {
+      const formData = new FormData();
+      formData.append("file", blob);
+
+      const res = await fetch("/upload-audio/", {
+        method: "POST",
+        body: formData
+      });
+      const { file_id } = await res.json();
+
+      connectWebSocket(file_id);
+    }
+
+    function connectWebSocket(file_id) {
+      const ws = new WebSocket("ws://" + location.host + "/ws/kiosk");
+      const audio = document.getElementById("ttsAudio");
+
+      let recognized = "", llm = "";
+
+      ws.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+
+        if (msg.stage === "stt") {
+          recognized = msg.text;
+        } else if (msg.stage === "llm") {
+          llm = msg.text;
+          updateChat(recognized, llm);
+        } else if (msg.stage === "tts") {
+          audio.src = msg.audio_url;
+          audio.play();
+          audio.onended = () => {
+            // 사용자가 수동으로 다시 누르게 함
+          };
+        }
+      };
+
+      ws.onopen = () => {
+        ws.send(JSON.stringify({ file_id }));
+      };
+    }
+
+    function updateChat(userText, botText) {
+      const container = document.getElementById("chatContainer");
+      container.innerHTML += `
+        <div class="bubble bot">${botText}</div>
+        ${userText ? `<div class="bubble user">${userText}</div>` : ""}
+      `;
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function toggleChatPanel(force) {
+      const panel = document.getElementById("chatPanel");
+      const btn = document.getElementById("toggleBtn");
+      const isActive = panel.classList.contains("active");
+
+      const shouldShow = force !== undefined ? force : !isActive;
+      panel.classList.toggle("active", shouldShow);
+      btn.innerHTML = shouldShow ? "&raquo;" : "&laquo;";
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>음성 키오스크 메인</title>
+  <style>
+    body {
+      font-family: "Arial", sans-serif;
+      text-align: center;
+      background-color: #ffffff;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      transition: margin-right 0.4s ease;
+    }
+
+    .title {
+      background-color: #80c080;
+      color: white;
+      padding: 40px 20px;
+      font-size: 2em;
+      border-radius: 40px;
+      margin: 40px auto 20px;
+      width: 90%;
+      max-width: 1000px;
+    }
+
+    .menu-container {
+      display: flex;
+      justify-content: center;
+      gap: 40px;
+      margin-top: 50px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .menu-button {
+      background-color: #f5f5f5;
+      border-radius: 30px;
+      padding: 30px;
+      width: 200px;
+      cursor: pointer;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      transition: transform 0.2s ease;
+    }
+
+    .menu-button:hover {
+      transform: scale(1.05);
+    }
+
+    .menu-icon {
+      font-size: 48px;
+      margin-bottom: 10px;
+    }
+
+    .menu-label {
+      font-size: 1.2em;
+      font-weight: bold;
+    }
+
+    #voiceShortcut {
+      position: fixed;
+      bottom: 40px;
+      left: 40px;
+      background-color: #4CAF50;
+      color: white;
+      font-size: 48px; /* 더 큼 */
+      padding: 50px 80px; /* 더 큼 */
+      border-radius: 60px;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
+      transition: background-color 0.3s;
+      z-index: 1000;
+    }
+
+    #voiceShortcut:hover {
+      background-color: #45a049;
+    }
+
+    #chatPanel {
+      width: 0;
+      background-color: #f0f0f8;
+      transition: width 0.4s ease;
+      overflow: hidden;
+    }
+
+    #chatPanel.open {
+      width: 400px;
+    }
+
+    #chatPanel iframe {
+      width: 400px;
+      height: 100vh;
+      border: none;
+    }
+
+    #mainContent {
+      flex-grow: 1;
+      transition: margin-right 0.4s ease;
+    }
+
+    #mainContent.shrinked {
+      margin-right: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div id="mainContent">
+    <div class="title">원하시는 메뉴를 선택해주세요</div>
+
+    <div class="menu-container">
+      <div class="menu-button" onclick="location.href='reception.html'">
+        <div class="menu-icon">📋</div>
+        <div class="menu-label">접수</div>
+      </div>
+      <div class="menu-button" onclick="location.href='payment.html'">
+        <div class="menu-icon">🧾</div>
+        <div class="menu-label">수납</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="chatPanel">
+    <iframe src="service.html"></iframe>
+  </div>
+
+  <button id="voiceShortcut" onclick="toggleChatPanel()">💬<br>도움</button>
+
+  <script>
+    function toggleChatPanel() {
+      const panel = document.getElementById("chatPanel");
+      const main = document.getElementById("mainContent");
+      panel.classList.toggle("open");
+      main.classList.toggle("shrinked");
+    }
+  </script>
+</body>
+</html>

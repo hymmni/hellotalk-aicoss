@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>음성 인터페이스</title>
+  <style>
+    #status.loading::after {
+      content: ' ⏳';
+      animation: blink 1s infinite;
+    }
+    @keyframes blink {
+      50% { opacity: 0.3; }
+    }
+  </style>
+</head>
+<body>
+  <h2>음성 입력</h2>
+  <input type="file" id="audioFile" accept="audio/wav" />
+  <button id="uploadBtn" onclick="uploadAudio()">업로드</button>
+
+  <h3>결과</h3>
+  <p id="status">상태: 대기 중</p>
+  <p><strong>STT:</strong> <span id="sttText"></span></p>
+  <p><strong>LLM:</strong> <span id="llmText"></span></p>
+  <p><strong>TTS:</strong> <audio id="ttsAudio" controls></audio></p>
+  <h3>서버 상태</h3>
+  <ul id="healthStatus">
+    <li>STT: <span id="sttStatus">⏳</span></li>
+    <li>LLM: <span id="llmStatus">⏳</span></li>
+    <li>TTS: <span id="ttsStatus">⏳</span></li>
+  </ul>
+
+  <!-- 음성 파일 업로드 대신 실시간 버튼 -->
+  <button onclick="startRecording()">🎧 녹음 시작</button>
+  <button onclick="stopRecording()">🛑 녹음 종료</button>
+
+  <script>
+    async function checkHealth() {
+      try {
+        const response = await fetch("/health");
+        const data = await response.json();
+
+        document.getElementById("sttStatus").innerText = data.stt ? "[v] OK" : "[x] Down";
+        document.getElementById("llmStatus").innerText = data.llm ? "[v] OK" : "[x] Down";
+        document.getElementById("ttsStatus").innerText = data.tts ? "[v] OK" : "[x] Down";
+      } catch (err) {
+        ["sttStatus", "llmStatus", "ttsStatus"].forEach(id => {
+          document.getElementById(id).innerText = "[x] Error";
+        });
+      }
+    }
+
+    async function uploadAudio() {
+      const fileInput = document.getElementById('audioFile');
+      const file = fileInput.files[0];
+      const uploadBtn = document.getElementById("uploadBtn");
+      const status = document.getElementById("status");
+
+      if (!file) return alert("파일을 선택하세요");
+
+      uploadBtn.disabled = true;
+      status.innerText = "상태: 업로드 중...";
+      status.classList.add("loading");
+
+      try {
+        const formData = new FormData();
+        formData.append("file", file);
+
+        const response = await fetch("/upload-audio/", {
+          method: "POST",
+          body: formData,
+        });
+        const data = await response.json();
+        const file_id = data.file_id;
+
+        const ws = new WebSocket(`ws://${location.host}/ws/kiosk`);
+        ws.onmessage = (event) => {
+          const msg = JSON.parse(event.data);
+
+          if (msg.stage === "status") {
+            status.innerText = "상태: " + msg.text;
+          } else if (msg.stage === "stt") {
+            document.getElementById("sttText").innerText = msg.text;
+          } else if (msg.stage === "llm") {
+            document.getElementById("llmText").innerText = msg.text;
+          } else if (msg.stage === "tts") {
+            const audio = document.getElementById("ttsAudio");
+            audio.src = msg.audio_url;
+            audio.play();
+            uploadBtn.disabled = false;
+            fileInput.value = ""; // 파일 입력 초기화
+          }
+        };
+
+        ws.onopen = () => {
+          status.innerText = "처리 시작...";
+          ws.send(JSON.stringify({ file_id }));
+        };
+
+        ws.onerror = () => {
+          status.innerText = "WebSocket 결재 실패";
+          status.classList.remove("loading");
+        };
+
+        ws.onclose = () => {
+          uploadBtn.disabled = false;
+          status.classList.remove("loading");
+        };
+      } catch (err) {
+        console.error(err);
+        status.innerText = "[x] 오류 발생: " + err.message;
+        status.classList.remove("loading");
+        uploadBtn.disabled = false;
+      }
+    }
+
+    async function sendAudioToServer(blob) {
+      const formData = new FormData();
+      formData.append("file", blob);
+
+      const response = await fetch("/upload-audio/", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await response.json();
+      const file_id = data.file_id;
+
+      connectWebSocket(file_id);
+    }
+
+    function connectWebSocket(file_id) {
+      const ws = new WebSocket(`ws://${location.host}/ws/kiosk`);
+      ws.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+        const status = document.getElementById("status");
+
+        if (msg.stage === "status") {
+          status.innerText = "상태: " + msg.text;
+        } else if (msg.stage === "stt") {
+          document.getElementById("sttText").innerText = msg.text;
+        } else if (msg.stage === "llm") {
+          document.getElementById("llmText").innerText = msg.text;
+        } else if (msg.stage === "tts") {
+          const audio = document.getElementById("ttsAudio");
+          audio.src = msg.audio_url;
+          audio.play();
+          status.innerText = "상태: 완료";
+        }
+      };
+
+      ws.onopen = () => {
+        ws.send(JSON.stringify({ file_id }));
+      };
+    }
+
+    window.onload = () => {
+      checkHealth();                 // 최조 한 번
+      setInterval(checkHealth, 10000); // 이후 10초마다 주기적 검사
+    };
+
+    let mediaRecorder, audioChunks = [];
+
+    async function startRecording() {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaRecorder = new MediaRecorder(stream);
+      audioChunks = [];
+
+      mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+      mediaRecorder.onstop = () => {
+        const audioBlob = new Blob(audioChunks, { type: "audio/wav" });
+        sendAudioToServer(audioBlob);
+      };
+
+      mediaRecorder.start();
+      document.getElementById("status").innerText = "상태: 노부 중...";
+    }
+
+    function stopRecording() {
+      if (mediaRecorder) mediaRecorder.stop();
+      document.getElementById("status").innerText = "상태: 처리 중...";
+    }
+  </script>
+</body>
+</html>
